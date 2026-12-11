@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#b51228">
+<title>เครื่องมือสร้าง QR Code — MK E-Voucher</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:12px;background:#f5f5f5;color:#242424;font-family:Arial,"Noto Sans Thai",sans-serif}
+main{max-width:900px;margin:0 auto;background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 5px 24px #0001}
+header{padding:22px 20px;background:linear-gradient(125deg,#991126,#df263a);color:white}h1{font-size:23px;margin:0 0 7px}header p{margin:0;font-size:14px;line-height:1.55}
+section{padding:18px 20px}label{display:block;font-weight:700;margin-bottom:8px}textarea{width:100%;min-height:150px;border:1px solid #ccc;border-radius:12px;padding:13px;font:16px/1.6 monospace;resize:vertical}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}button{border:0;border-radius:10px;padding:11px 14px;font-size:14px;font-weight:700;cursor:pointer}button:disabled{opacity:.55;cursor:wait}.primary{background:#c71930;color:#fff}.secondary{background:#eee;color:#222}.note{margin:12px 0 0;color:#666;font-size:13px;line-height:1.6}#status{margin-top:12px;min-height:22px;font-weight:700;color:#176b35;overflow-wrap:anywhere}
+.results{border-top:1px solid #eee}h2{font-size:18px;margin:0 0 12px}.empty{color:#777;font-size:14px}.card{display:grid;grid-template-columns:170px minmax(0,1fr);gap:16px;padding:15px 0;border-bottom:1px solid #eee;align-items:center}.qr{width:160px;height:160px;display:grid;place-items:center;background:#fff;border:1px solid #eee;border-radius:12px;padding:5px}.qr canvas,.qr img{max-width:100%;height:auto!important}.code{font-size:18px;font-weight:800;overflow-wrap:anywhere}.url{font-size:12px;color:#555;overflow-wrap:anywhere;line-height:1.5;margin:5px 0 10px}.card-actions{display:flex;flex-wrap:wrap;gap:7px}.small{font-size:12px;padding:9px 11px}.link{color:#b51228;font-size:12px;font-weight:700;text-decoration:none;display:inline-block;padding:8px 2px}
+@media(max-width:560px){body{padding:7px}header{padding:19px 16px}section{padding:16px}.card{grid-template-columns:112px minmax(0,1fr);gap:12px}.qr{width:108px;height:108px;padding:3px}.code{font-size:16px}.card-actions button{padding:8px 9px;font-size:11px}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>เครื่องมือสร้าง QR Code — MK E-Voucher</h1><p>กรอกรหัส MK หลายรายการ แล้วสร้าง QR Code และลิงก์เปิดคูปองได้พร้อมกัน</p></header>
+<section>
+<label for="codes">รหัสคูปอง (หนึ่งรหัสต่อบรรทัด หรือคั่นด้วยช่องว่าง / จุลภาค)</label>
+<textarea id="codes" placeholder="MK777&#10;MK888&#10;MK999" autocapitalize="characters" spellcheck="false"></textarea>
+<div class="actions">
+<button class="primary" id="make">สร้าง QR Code</button>
+<button class="secondary" id="copyAll">คัดลอกลิงก์ทั้งหมด</button>
+<button class="secondary" id="export">ส่งออก CSV</button>
+<button class="secondary" id="clearHistory">ลบประวัติ</button>
+<button class="secondary" id="clear">ล้างช่องกรอก</button>
+</div>
+<div id="status" role="status" aria-live="polite"></div>
+<p class="note">QR Code จะบรรจุรหัสคูปองโดยตรง เช่น MK777 สำหรับสแกนที่จุดรับสิทธิ์ ส่วนลิงก์ที่สร้างจะเปิดหน้าคูปอง 2 หน้า โดยแสดง QR ในพื้นที่สีขาวของหน้ารายละเอียด</p>
+</section>
+<section class="results"><h2>QR Code และรายการล่าสุด</h2><div id="list" class="empty">ยังไม่มีรายการในหน้านี้</div><p class="note">ประวัติบันทึกไว้ในเบราว์เซอร์เครื่องนี้เท่านั้น ควรส่งออก CSV เพื่อสำรองข้อมูล การสร้าง QR Code ไม่ได้ตรวจสอบว่าสิทธิ์ของรหัสนั้นยังใช้งานได้จริง</p></section>
+</main>
+<script>
+(function(){
+'use strict';
+const BASE='https://e-coupon.github.io/Teenoi/MK/EVoucher/open/';
+const STORE='mk-evoucher-qr-history-v1';
+const input=document.getElementById('codes'),list=document.getElementById('list'),status=document.getElementById('status');
+let rows=[];
+try{const saved=JSON.parse(localStorage.getItem(STORE)||'[]');if(Array.isArray(saved))rows=saved.filter(x=>x&&x.code).map(x=>({code:String(x.code).toUpperCase(),url:BASE+'?code='+encodeURIComponent(String(x.code).toUpperCase()),createdAt:x.createdAt||''}));}catch(e){}
+function validCode(s){return /^[A-Z0-9_-]{3,32}$/.test(s)}
+function couponUrl(code){return BASE+'?code='+encodeURIComponent(code)}
+function save(){try{localStorage.setItem(STORE,JSON.stringify(rows))}catch(e){status.textContent='พื้นที่บันทึกเต็ม กรุณาส่งออก CSV เพื่อสำรองข้อมูล'}}
+function loadQr(){if(window.QRCode)return Promise.resolve();return new Promise(async(resolve,reject)=>{let last;for(const src of ['https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js','https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js']){try{await new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.async=true;s.onload=ok;s.onerror=()=>{s.remove();no(new Error('โหลดระบบสร้าง QR ไม่สำเร็จ'))};document.head.appendChild(s)});if(window.QRCode)return resolve()}catch(e){last=e}}reject(last||new Error('ไม่พบระบบสร้าง QR Code'))})}
+function download(name,data){const a=document.createElement('a');a.href=data;a.download=name;document.body.append(a);a.click();a.remove()}
+function qrData(box){const c=box.querySelector('canvas');if(c)return c.toDataURL('image/png');const im=box.querySelector('img');if(im)return im.src;return null}
+async function render(){list.textContent='';if(!rows.length){list.className='empty';list.textContent='ยังไม่มีรายการในหน้านี้';return}list.className='';await loadQr();rows.forEach(r=>{const card=document.createElement('div');card.className='card';const qr=document.createElement('div');qr.className='qr';new QRCode(qr,{text:r.code,width:160,height:160,colorDark:'#000000',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.H});const info=document.createElement('div');const code=document.createElement('div');code.className='code';code.textContent=r.code;const url=document.createElement('div');url.className='url';url.textContent=r.url;const actions=document.createElement('div');actions.className='card-actions';const dl=document.createElement('button');dl.className='secondary small';dl.textContent='ดาวน์โหลด QR PNG';dl.addEventListener('click',()=>{const data=qrData(qr);if(data)download('MK-'+r.code+'.png',data)});const cpCode=document.createElement('button');cpCode.className='secondary small';cpCode.textContent='คัดลอกรหัส';cpCode.addEventListener('click',()=>copyText(r.code,'คัดลอกรหัส '+r.code+' แล้ว'));const cpUrl=document.createElement('button');cpUrl.className='secondary small';cpUrl.textContent='คัดลอกลิงก์';cpUrl.addEventListener('click',()=>copyText(r.url,'คัดลอกลิงก์ '+r.code+' แล้ว'));const open=document.createElement('a');open.className='link';open.href=r.url;open.target='_blank';open.rel='noopener';open.textContent='เปิดหน้าคูปอง';actions.append(dl,cpCode,cpUrl,open);info.append(code,url,actions);card.append(qr,info);list.append(card)})}
+async function copyText(text,success){try{await navigator.clipboard.writeText(text);status.textContent=success}catch(e){status.textContent='คัดลอกไม่สำเร็จ กรุณาคัดลอกจากข้อความลิงก์'}}
+document.getElementById('make').addEventListener('click',async()=>{const all=input.value.toUpperCase().split(/[\s,;]+/).map(s=>s.trim()).filter(Boolean);const unique=[...new Set(all)];if(!unique.length){status.textContent='กรอกรหัสอย่างน้อย 1 รหัสก่อน';return}const bad=unique.filter(x=>!validCode(x));if(bad.length){status.textContent='รูปแบบรหัสไม่ถูกต้อง: '+bad.slice(0,8).join(', ');return}const btn=document.getElementById('make');btn.disabled=true;try{await loadQr();const add=unique.map(code=>({code,url:couponUrl(code),createdAt:new Date().toISOString()}));const map=new Map(rows.map(r=>[r.code,r]));add.forEach(r=>map.set(r.code,r));rows=[...map.values()];save();await render();status.textContent='สร้าง QR Code สำเร็จ '+add.length+' รหัส'}catch(e){status.textContent=e.message||'สร้าง QR Code ไม่สำเร็จ'}finally{btn.disabled=false}});
+document.getElementById('copyAll').addEventListener('click',()=>{if(!rows.length){status.textContent='ยังไม่มีลิงก์ให้คัดลอก';return}copyText(rows.map(r=>r.code+'\t'+r.url).join('\n'),'คัดลอกรหัสและลิงก์ทั้งหมดแล้ว')});
+document.getElementById('export').addEventListener('click',()=>{if(!rows.length){status.textContent='ยังไม่มีรายการให้ส่งออก';return}const csv='code,url,created_at\r\n'+rows.map(r=>[r.code,r.url,r.createdAt].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'});download('mk-evoucher-qr.csv',URL.createObjectURL(blob));status.textContent='ส่งออก CSV แล้ว'});
+document.getElementById('clear').addEventListener('click',()=>{input.value='';status.textContent='ล้างช่องกรอกแล้ว (ประวัติไม่ถูกลบ)'});
+document.getElementById('clearHistory').addEventListener('click',()=>{if(!rows.length){status.textContent='ไม่มีประวัติให้ลบ';return}if(!confirm('ลบเฉพาะประวัติในเครื่องนี้ใช่ไหม?'))return;rows=[];try{localStorage.removeItem(STORE)}catch(e){}render();status.textContent='ลบประวัติแล้ว'});
+render().catch(e=>{status.textContent=e.message||'โหลดรายการไม่สำเร็จ'});
+})();
+</script>
+</body>
+</html>
